@@ -1,0 +1,46 @@
+# Render Blueprint - deploys ONLY the lightweight Edge-TTS engine (render_server.py).
+#
+# The Telegram bot (bot.py) and every other VPS file stay in this repo but are
+# never built or run here: the build installs requirements-render.txt only
+# (aiohttp + edge-tts) and the start command runs render_server.py only.
+#
+# After the deploy, add the service URL (https://<name>.onrender.com) to the bot:
+# Admin -> Workers -> Add.  The bot detects runtime "render", gives it more slots
+# than a Cloudflare Worker and pings GET / every 5 minutes so the Free instance
+# never spins down.
+services:
+  - type: web
+    name: edge-tts-render
+    runtime: python
+    plan: free
+    region: singapore            # closest Render region to India; any region works
+    buildCommand: pip install --no-cache-dir -r requirements-render.txt
+    startCommand: python render_server.py
+    healthCheckPath: /           # 2-byte "OK" - Render's own checks stay bandwidth-free
+    autoDeploy: true
+    buildFilter:                 # bot.py / worker changes do NOT redeploy (or restart) this service
+      paths:
+        - render_server.py
+        - requirements-render.txt
+        - render.yaml
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: MAX_TEXT_LENGTH     # chars per request (no 10 ms CPU limit here)
+        value: "20000"
+      - key: MAX_CONCURRENCY     # /tts requests at once (the bot uses up to RENDER_MAX_CONCURRENCY=8)
+        value: "10"
+      - key: MAX_WEBSOCKETS      # Edge connections at once, all requests together
+        value: "24"
+      - key: PIECE_BYTES         # a 3600-byte bot chunk -> 2 pieces voiced in parallel
+        value: "2000"
+      - key: PIECE_PARALLELISM
+        value: "4"
+      - key: RETRIES
+        value: "3"
+      - key: DEFAULT_VOICE
+        value: hi-IN-MadhurNeural
+      - key: LOG_LEVEL
+        value: INFO
+      # Optional: add API_KEY in the Render dashboard (Environment) to lock the
+      # service; then put the SAME value in TTS_API_KEY in the bot's .env.
