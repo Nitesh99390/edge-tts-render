@@ -343,14 +343,9 @@ def classify_error(exc: BaseException) -> str:
         return "throttle"
     if isinstance(exc, asyncio.TimeoutError):
         return "bisect"
-    # ConnectionClosedBeforeAudio subclasses NoAudioReceived, but it means Microsoft
-    # dropped the socket (overload / rate limit), not that the text is bad: splitting
-    # it only multiplies requests, so it is a plain retry.
-    closed = getattr(edge_exc, "ConnectionClosedBeforeAudio", None) if edge_exc is not None else None
-    if closed is not None and isinstance(exc, closed):
-        return "transient"
-    if "connectionclosedbeforeaudio" in low or "closed the connection before sending any audio" in low:
-        return "transient"
+    # ConnectionClosedBeforeAudio (a NoAudioReceived subclass) stays "bisect": one_piece
+    # retries the whole piece twice, then splits it.  Making it a plain retry raised
+    # Render failures 2-3x in production (jobs 33-35), smaller pieces usually get through.
     if edge_exc is not None and isinstance(exc, (edge_exc.NoAudioReceived,)):
         return "bisect"
     if "timeout" in low or "timed out" in low or "noaudioreceived" in low:
