@@ -1,0 +1,4 @@
+# Render.com Edge-TTS server (render_server.py) ONLY - deliberately tiny.
+# The Telegram bot (bot.py) has its own requirements-bot.txt and never runs on Render.
+aiohttp>=3.9,<4
+edge-tts>=7.2
